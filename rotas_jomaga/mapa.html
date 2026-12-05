@@ -358,10 +358,9 @@
       }
 
         L.control.layers({
-          'Mapa (Ruas)': ruasLimpo,
           'OpenStreetMap': osm,
           'Satélite': satelite
-        }, null, { position: 'topright' }).addTo(map);
+        }, null, { position: 'topright' }).addTo(map);;
 
         camadaPontos = L.layerGroup().addTo(map);
       }
