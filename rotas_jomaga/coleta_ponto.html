@@ -234,6 +234,7 @@
     let watchId = null;
     let wakeLock = null;
     let enviandoFila = false;
+    let gravandoPonto = false;
     let ultimoFeedback = 'Pronto para gravar.';
 
     // ==========================================
@@ -241,9 +242,19 @@
     // ==========================================
     async function inicializar() {
       const { data: { session } } = await supabaseClient.auth.getSession();
+      aplicarEstadoAutenticacao(session);
+
+      supabaseClient.auth.onAuthStateChange((_evento, sessionAtual) => {
+        aplicarEstadoAutenticacao(sessionAtual);
+      });
+    }
+
+    function aplicarEstadoAutenticacao(session) {
       if (session) {
         entrarNoApp(session.user);
       } else {
+        pararGPS();
+        liberarWakeLock();
         document.getElementById('telaLogin').style.display = 'block';
         document.getElementById('telaApp').style.display = 'none';
       }
@@ -395,9 +406,15 @@
     // 6. GRAVAR PONTO (ENVIO ÚNICO + FILA OFFLINE)
     // ==========================================
     async function gravarPonto() {
+      if (gravandoPonto) return;
+      gravandoPonto = true;
+      document.getElementById('btnGravarPonto').disabled = true;
+
       const rota = localStorage.getItem(CHAVE_ROTA);
       if (!rota) {
         alert('Salve o nome da Rota primeiro.');
+        gravandoPonto = false;
+        document.getElementById('btnGravarPonto').disabled = false;
         return;
       }
 
@@ -407,20 +424,43 @@
       if (!ultimaPosicao) {
         ultimoFeedback = 'Aguardando sinal de GPS. Tente em 2 segundos.';
         atualizarPainel();
+        gravandoPonto = false;
+        document.getElementById('btnGravarPonto').disabled = false;
+        return;
+      }
+
+      const lat = ultimaPosicao.coords.latitude;
+      const lon = ultimaPosicao.coords.longitude;
+      const precisao = ultimaPosicao.coords.accuracy;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+          lat < -90 || lat > 90 || lon < -180 || lon > 180 ||
+          !Number.isFinite(precisao) || precisao > 100) {
+        ultimoFeedback = 'Sinal GPS insuficiente. Aguarde precisão melhor.';
+        atualizarPainel();
+        gravandoPonto = false;
+        document.getElementById('btnGravarPonto').disabled = false;
         return;
       }
 
       const agora = new Date();
-      const horaLocal = agora.getHours();
-      const tipoOperacao = horaLocal < 12 ? 'subida' : 'descida';
+      const partesHora = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Recife',
+        hour: '2-digit',
+        hourCycle: 'h23'
+      }).formatToParts(agora);
+      const horaRecife = Number(partesHora.find(p => p.type === 'hour')?.value || 0);
+      const tipoOperacao = horaRecife < 12 ? 'subida' : 'descida';
+      const { data: { session } } = await supabaseClient.auth.getSession();
 
       const registro = {
         rota: rota,
         horario_coleta: agora.toISOString(),
         tipo_operacao: tipoOperacao,
-        lat: ultimaPosicao.coords.latitude,
-        lon: ultimaPosicao.coords.longitude,
-        precisao: Math.round(ultimaPosicao.coords.accuracy)
+        lat: lat,
+        lon: lon,
+        precisao: Math.round(precisao),
+        motorista_id: session?.user?.id || null,
+        dispositivo_id: `${navigator.userAgent.slice(0, 120)}`
       };
 
       // Feedback tátil (vibração curta se o celular suportar)
@@ -436,18 +476,25 @@
 
       // Tenta enviar imediatamente para o Supabase
       await sincronizarFila();
+      gravandoPonto = false;
+      document.getElementById('btnGravarPonto').disabled = false;
     }
 
     function obterFila() {
       try {
-        return JSON.parse(localStorage.getItem(CHAVE_FILA)) || [];
+        const fila = JSON.parse(localStorage.getItem(CHAVE_FILA) || '[]');
+        return Array.isArray(fila) ? fila : [];
       } catch {
         return [];
       }
     }
 
     function salvarFila(fila) {
-      localStorage.setItem(CHAVE_FILA, JSON.stringify(fila));
+      try {
+        localStorage.setItem(CHAVE_FILA, JSON.stringify(fila));
+      } catch (err) {
+        ultimoFeedback = 'Não foi possível salvar a fila no aparelho.';
+      }
     }
 
     async function sincronizarFila() {
@@ -482,6 +529,13 @@
       }
     }
 
+    document.getElementById('inputSenha').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') fazerLogin();
+    });
+    document.getElementById('inputId').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') document.getElementById('inputSenha').focus();
+    });
+
     // ==========================================
     // 7. ATUALIZAÇÃO DO PAINEL
     // ==========================================
@@ -490,14 +544,23 @@
       const online = navigator.onLine;
       const wakeAtivo = wakeLock && !wakeLock.released;
       const precisaoTxt = ultimaPosicao ? `±${Math.round(ultimaPosicao.coords.accuracy)} m` : 'Buscando...';
+      const painel = document.getElementById('painelStatus');
+      painel.replaceChildren();
 
-      document.getElementById('painelStatus').innerHTML = `
-        <b>Status:</b> <span class="${fila.length > 0 ? 'aviso' : 'ok'}">${ultimoFeedback}</span><br>
-        <b>Internet:</b> <span class="${online ? 'ok' : 'erro'}">${online ? 'Online' : 'Offline (salvando local)'}</span><br>
-        <b>Fila pendente:</b> <span class="${fila.length > 0 ? 'aviso' : 'ok'}">${fila.length}</span><br>
-        <b>Precisão GPS:</b> ${precisaoTxt}<br>
-        <b>Tela Acesa:</b> ${wakeAtivo ? 'Ativo' : 'Inativo'}
-      `;
+      function linha(rotulo, valor, classe) {
+        const b = document.createElement('b');
+        b.textContent = `${rotulo}: `;
+        const span = document.createElement('span');
+        span.textContent = valor;
+        if (classe) span.className = classe;
+        painel.append(b, span, document.createElement('br'));
+      }
+
+      linha('Status', ultimoFeedback, fila.length > 0 ? 'aviso' : 'ok');
+      linha('Internet', online ? 'Online' : 'Offline (salvando local)', online ? 'ok' : 'erro');
+      linha('Fila pendente', String(fila.length), fila.length > 0 ? 'aviso' : 'ok');
+      linha('Precisão GPS', precisaoTxt);
+      linha('Tela Acesa', wakeAtivo ? 'Ativo' : 'Inativo');
     }
 
     inicializar();

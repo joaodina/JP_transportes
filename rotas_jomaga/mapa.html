@@ -194,12 +194,12 @@
     <div class="topbar">
       <div class="filtro-grupo">
         <label for="filtroData">Data</label>
-        <input type="date" id="filtroData" onchange="aplicarFiltros()">
+        <input type="date" id="filtroData" onchange="carregarDadosBanco()">
       </div>
 
       <div class="filtro-grupo">
         <label for="filtroOperacao">Operação</label>
-        <select id="filtroOperacao" onchange="aplicarFiltros()">
+        <select id="filtroOperacao" onchange="carregarDadosBanco()">
           <option value="subida">Subida (Manhã)</option>
           <option value="descida">Descida (Tarde/Noite)</option>
           <option value="todas">Todas</option>
@@ -257,19 +257,34 @@
     let camadaPontos = null;
     let todosRegistros = [];
     let pontosFiltrados = [];
+    let authSubscription = null;
+    let requisicaoDados = 0;
 
     // ==========================================
     // 2. AUTENTICAÇÃO EXCLUSIVA DE GESTOR
     // ==========================================
     async function inicializar() {
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session && session.user.email.endsWith(DOMINIO_GESTOR)) {
+      const { data: { session }, error } = await supabaseClient.auth.getSession();
+      if (error) console.warn('Não foi possível ler a sessão:', error.message);
+      await aplicarEstadoAutenticacao(session);
+
+      const { data } = supabaseClient.auth.onAuthStateChange(async (_evento, sessionAtual) => {
+        await aplicarEstadoAutenticacao(sessionAtual);
+      });
+      authSubscription = data.subscription;
+    }
+
+    async function aplicarEstadoAutenticacao(session) {
+      const email = session?.user?.email?.toLowerCase() || '';
+      if (session && email.endsWith(DOMINIO_GESTOR)) {
+        requisicaoDados++;
         abrirMapa();
-      } else {
-        if (session) await supabaseClient.auth.signOut();
-        document.getElementById('telaLogin').style.display = 'block';
-        document.getElementById('telaMapa').style.display = 'none';
+        return;
       }
+
+      if (session) await supabaseClient.auth.signOut();
+      document.getElementById('telaLogin').style.display = 'block';
+      document.getElementById('telaMapa').style.display = 'none';
     }
 
     async function fazerLogin() {
@@ -285,7 +300,7 @@
 
       const email = idDigitado.includes('@') ? idDigitado : `${idDigitado}${DOMINIO_GESTOR}`;
 
-      if (!email.endsWith(DOMINIO_GESTOR)) {
+      if (!email.toLowerCase().endsWith(DOMINIO_GESTOR)) {
         msg.textContent = 'Acesso permitido apenas para contas de Gestor.';
         return;
       }
@@ -297,7 +312,7 @@
         return;
       }
 
-      if (!data.user.email.endsWith(DOMINIO_GESTOR)) {
+      if (!data.user.email?.toLowerCase().endsWith(DOMINIO_GESTOR)) {
         await supabaseClient.auth.signOut();
         msg.textContent = 'Esta conta não tem permissão para acessar o mapa.';
         return;
@@ -342,7 +357,7 @@
           maxZoom: 19
         });
 
-        map = L.map('osm', {
+        map = L.map('map', {
           center: [-7.95, -34.88], // Região Metropolitana do Recife
           zoom: 12,
           layers: [ruasLimpo]
@@ -357,6 +372,7 @@
         camadaPontos = L.layerGroup().addTo(map);
       }
 
+      map.invalidateSize();
       carregarDadosBanco();
     }
 
@@ -395,30 +411,92 @@
       }).format(dataObj);
     }
 
+    function obterIntervaloDataISO() {
+      const dataSel = document.getElementById('filtroData').value;
+      if (!dataSel || !/^\d{4}-\d{2}-\d{2}$/.test(dataSel)) return null;
+
+      const [ano, mes, dia] = dataSel.split('-').map(Number);
+      const dataUtc = new Date(Date.UTC(ano, mes - 1, dia + 1, 12));
+      const proximoAno = dataUtc.getUTCFullYear();
+      const proximoMes = String(dataUtc.getUTCMonth() + 1).padStart(2, '0');
+      const proximoDia = String(dataUtc.getUTCDate()).padStart(2, '0');
+
+      return {
+        inicio: `${dataSel}T00:00:00-03:00`,
+        fim: `${proximoAno}-${proximoMes}-${proximoDia}T00:00:00-03:00`
+      };
+    }
+
     async function carregarDadosBanco() {
       const status = document.getElementById('resStatus');
       status.textContent = 'Carregando dados...';
+      const requisicaoAtual = ++requisicaoDados;
 
-      const { data, error } = await supabaseClient
-        .from('paradas_rotas')
-        .select('id, horario_coleta, rota, tipo_operacao, lat, lon, precisao')
-        .order('horario_coleta', { ascending: true });
+      const opSel = document.getElementById('filtroOperacao').value;
+      const intervalo = obterIntervaloDataISO();
+      const tamanhoPagina = 1000;
+      let pagina = 0;
+      let dadosCompletos = [];
 
-      if (error) {
-        status.textContent = 'Erro ao carregar: ' + error.message;
+      while (true) {
+        let consulta = supabaseClient
+          .from('paradas_rotas')
+          .select('id, horario_coleta, rota, tipo_operacao, lat, lon, precisao')
+          .order('horario_coleta', { ascending: true })
+          .range(pagina * tamanhoPagina, (pagina + 1) * tamanhoPagina - 1);
+
+        if (intervalo) {
+          consulta = consulta
+            .gte('horario_coleta', intervalo.inicio)
+            .lt('horario_coleta', intervalo.fim);
+        }
+        if (opSel !== 'todas') {
+          consulta = consulta.eq('tipo_operacao', opSel);
+        }
+
+        const { data, error } = await consulta;
+        if (requisicaoAtual !== requisicaoDados) return;
+
+        if (error) {
+          status.textContent = 'Erro ao carregar: ' + error.message;
+          return;
+        }
+
+        const lote = data || [];
+        dadosCompletos = dadosCompletos.concat(lote);
+        if (lote.length < tamanhoPagina) break;
+        pagina++;
+      }
+
+      if (requisicaoAtual !== requisicaoDados) {
         return;
       }
 
-      todosRegistros = (data || []).map(item => {
-        const dt = new Date(item.horario_coleta);
-        return {
-          ...item,
-          dataObj: dt,
-          dataISO: obterDataLocalISO(dt),
-          dataBR: obterDataBR(dt),
-          horaLocal: obterHoraLocal(dt)
-        };
-      });
+      todosRegistros = dadosCompletos
+        .map(item => {
+          const dt = new Date(item.horario_coleta);
+          const lat = Number(item.lat);
+          const lon = Number(item.lon);
+          if (
+            Number.isNaN(dt.getTime()) ||
+            !Number.isFinite(lat) ||
+            !Number.isFinite(lon) ||
+            lat < -90 || lat > 90 ||
+            lon < -180 || lon > 180
+          ) return null;
+
+          return {
+            ...item,
+            lat,
+            lon,
+            precisao: Number.isFinite(Number(item.precisao)) ? Number(item.precisao) : 0,
+            dataObj: dt,
+            dataISO: obterDataLocalISO(dt),
+            dataBR: obterDataBR(dt),
+            horaLocal: obterHoraLocal(dt)
+          };
+        })
+        .filter(Boolean);
 
       preencherSelectRotas();
       aplicarFiltros();
@@ -428,7 +506,11 @@
     function preencherSelectRotas() {
       const select = document.getElementById('filtroRota');
       const valorAtual = select.value;
-      const rotasUnicas = [...new Set(todosRegistros.map(r => r.rota))].sort();
+      const rotasUnicas = [...new Set(
+        todosRegistros
+          .map(r => typeof r.rota === 'string' ? r.rota.trim() : '')
+          .filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
       select.innerHTML = '';
       if (rotasUnicas.length === 0) {
@@ -503,13 +585,13 @@
         const linkGMaps = `https://www.google.com/maps?q=${p.lat},${p.lon}`;
         marcador.bindPopup(`
           <div class="popup-conteudo">
-            <b>${p.sequencia}° Ponto — ${p.rota}</b><br>
-            <b>Operação:</b> ${p.tipo_operacao}<br>
-            <b>Data:</b> ${p.dataBR}<br>
-            <b>Horário local:</b> ${p.horaLocal}<br>
-            <b>Precisão GPS:</b> ±${Math.round(p.precisao || 0)} m<br>
+            <b>${p.sequencia}° Ponto — ${escaparHTML(p.rota)}</b><br>
+            <b>Operação:</b> ${escaparHTML(p.tipo_operacao)}<br>
+            <b>Data:</b> ${escaparHTML(p.dataBR)}<br>
+            <b>Horário local:</b> ${escaparHTML(p.horaLocal)}<br>
+            <b>Precisão GPS:</b> ±${Math.round(p.precisao)} m<br>
             <b>Coordenadas:</b> ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}<br>
-            <a href="${linkGMaps}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a>
+            <a href="${escaparHTML(linkGMaps)}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a>
           </div>
         `);
 
@@ -558,6 +640,16 @@
       }[c]));
     }
 
+    function escaparHTML(str) {
+      return String(str).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      }[c]));
+    }
+
     function gerarNomeArquivoBase() {
       const dataSel = document.getElementById('filtroData').value || 'sem_data';
       const opSel = document.getElementById('filtroOperacao').value;
@@ -574,7 +666,7 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function gerarConteudoKML(pontos) {
