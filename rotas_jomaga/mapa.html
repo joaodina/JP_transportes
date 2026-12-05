@@ -349,18 +349,10 @@
         });
 
         L.control.layers({
-          'Mapa (Ruas)': osm,
+          'OpenStreetMap': osm,
           'Esri Ruas': esriRuas,
           'Satélite': satelite
         }, null, { position: 'topright' }).addTo(map);
-
-        camadaPontos = L.layerGroup().addTo(map);
-      }
-
-        L.control.layers({
-          'OpenStreetMap': osm,
-          'Satélite': satelite
-        }, null, { position: 'topright' }).addTo(map);;
 
         camadaPontos = L.layerGroup().addTo(map);
       }
