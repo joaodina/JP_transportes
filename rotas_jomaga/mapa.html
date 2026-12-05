@@ -200,16 +200,16 @@
       <div class="filtro-grupo">
         <label for="filtroOperacao">Operação</label>
         <select id="filtroOperacao" onchange="carregarDadosBanco()">
+          <option value="todas">Todas</option>
           <option value="embarques">Embarques (Manhã)</option>
           <option value="desembarques">Desembarques (Tarde/Noite)</option>
-          <option value="todas">Todas</option>
         </select>
       </div>
 
       <div class="filtro-grupo">
         <label for="filtroRota">Rota</label>
         <select id="filtroRota" onchange="aplicarFiltros()">
-          <option value="">Carregando...</option>
+          <option value="__TODAS__">Todas as Rotas</option>
         </select>
       </div>
 
@@ -259,6 +259,7 @@
     let pontosFiltrados = [];
     let authSubscription = null;
     let requisicaoDados = 0;
+    let atualizacaoAutomatica = null;
 
     // ==========================================
     // 2. AUTENTICAÇÃO EXCLUSIVA DE GESTOR
@@ -374,6 +375,16 @@
 
       map.invalidateSize();
       carregarDadosBanco();
+      if (!atualizacaoAutomatica) {
+        atualizacaoAutomatica = setInterval(() => {
+          if (
+            document.visibilityState === 'visible' &&
+            document.getElementById('telaMapa').style.display === 'flex'
+          ) {
+            carregarDadosBanco();
+          }
+        }, 60000);
+      }
     }
 
     // ==========================================
@@ -539,7 +550,7 @@
       if (valorAtual && (valorAtual === '__TODAS__' || rotasUnicas.includes(valorAtual))) {
         select.value = valorAtual;
       } else {
-        select.value = rotasUnicas[0];
+        select.value = '__TODAS__';
       }
     }
 
