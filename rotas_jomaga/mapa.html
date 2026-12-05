@@ -731,14 +731,11 @@
       const rotaFiltro = document.getElementById('filtroRota');
       const linhas = pontosFiltrados.map(p => `
         <tr>
-          <td>${p.sequencia}</td>
           <td>${escaparHTML(p.rota)}</td>
           <td>${escaparHTML(rotuloOperacao(p.tipo_operacao))}</td>
           <td>${escaparHTML(p.dataBR)}</td>
           <td>${escaparHTML(p.horaLocal)}</td>
           <td>${p.quantidade_embarcada ?? 'Não informado'}</td>
-          <td>${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</td>
-          <td>±${Math.round(p.precisao)} m</td>
         </tr>
       `).join('');
       const nomeRelatorio = gerarNomeArquivoBase();
@@ -777,8 +774,8 @@
           <table>
             <thead>
               <tr>
-                <th>Nº</th><th>Rota</th><th>Operação</th><th>Data</th>
-                <th>Horário</th><th>Embarques</th><th>Coordenadas</th><th>Precisão GPS</th>
+                <th>Rota</th><th>Operação</th><th>Data</th>
+                <th>Horário</th><th>Embarques</th>
               </tr>
             </thead>
             <tbody>${linhas}</tbody>
