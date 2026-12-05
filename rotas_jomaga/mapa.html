@@ -327,13 +327,13 @@
       document.getElementById('filtroData').value = obterDataLocalISO(new Date());
 
       if (!map) {
-        const ruasLimpo = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
-          maxZoom: 20
-        });
-
         const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap',
+          maxZoom: 19
+        });
+
+        const esriRuas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
           maxZoom: 19
         });
 
@@ -345,8 +345,17 @@
         map = L.map('map', {
           center: [-7.95, -34.88], // Região Metropolitana do Recife
           zoom: 12,
-          layers: [ruasLimpo]
+          layers: [osm]
         });
+
+        L.control.layers({
+          'Mapa (Ruas)': osm,
+          'Esri Ruas': esriRuas,
+          'Satélite': satelite
+        }, null, { position: 'topright' }).addTo(map);
+
+        camadaPontos = L.layerGroup().addTo(map);
+      }
 
         L.control.layers({
           'Mapa (Ruas)': ruasLimpo,
