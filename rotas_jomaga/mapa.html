@@ -491,13 +491,19 @@
           fillOpacity: 0.95
         });
 
-        // Etiqueta fixa em cima do ponto: "1° Ponto | hh:mm:ss"
-        marcador.bindTooltip(`${p.sequencia}° Ponto | ${p.horaLocal}`, {
-          permanent: true,
-          direction: 'top',
-          offset: [0, -8],
-          className: 'etiqueta-ponto'
-        });
+        // Etiqueta fixa em cima do ponto: Nome da Rota + "1° Ponto | hh:mm:ss"
+        marcador.bindTooltip(
+          `<div style="text-align:center; line-height:1.25;">
+            <span style="color:#64b5f6; font-size:11px;">${p.rota}</span><br>
+            ${p.sequencia}° Ponto | ${p.horaLocal}
+          </div>`,
+          {
+            permanent: true,
+            direction: 'top',
+            offset: [0, -8],
+            className: 'etiqueta-ponto'
+          }
+        );
 
         // Balão detalhado ao clicar
         const linkGMaps = `https://www.google.com/maps?q=${p.lat},${p.lon}`;
@@ -580,7 +586,7 @@
     function gerarConteudoKML(pontos) {
       const placemarks = pontos.map(p => `
     <Placemark>
-      <name>${escaparXML(`${p.sequencia}° Ponto | ${p.horaLocal}`)}</name>
+      <name>${escaparXML(`${p.rota} - ${p.sequencia}° Ponto | ${p.horaLocal}`)}</name>
       <description><![CDATA[
         <b>Rota:</b> ${escaparXML(p.rota)}<br/>
         <b>Sequência:</b> ${p.sequencia}° Ponto<br/>
