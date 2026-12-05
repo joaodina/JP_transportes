@@ -5,6 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mapa de Paradas - Rotas Jomaga</title>
 
+  <script>
+    const parametrosCache = new URLSearchParams(window.location.search);
+    const cacheAtual = Number(parametrosCache.get('_cb'));
+    const cacheRecente = Number.isFinite(cacheAtual) &&
+      cacheAtual > 0 &&
+      Math.abs(Date.now() - cacheAtual) < 30000;
+
+    if (!cacheRecente) {
+      parametrosCache.set('_cb', String(Date.now()));
+      const novaUrl = `${window.location.pathname}?${parametrosCache.toString()}${window.location.hash}`;
+      window.location.replace(novaUrl);
+    }
+  </script>
+
   <!-- Supabase, Leaflet e JSZip -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
