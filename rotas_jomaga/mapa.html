@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa de Paradas - Rotas Jomaga</title>
+
+  <!-- Supabase, Leaflet e JSZip -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #121212;
+      color: #ffffff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* TELA DE LOGIN */
+    #telaLogin {
+      margin: auto;
+      width: 92%;
+      max-width: 380px;
+      background: #1e1e1e;
+      padding: 28px 24px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      border: 1px solid #2c2c2c;
+    }
+    #telaLogin h2 { margin: 0 0 6px 0; text-align: center; }
+    #telaLogin p.sub { margin: 0 0 20px 0; text-align: center; font-size: 13px; color: #aaa; }
+    .campo {
+      width: 100%;
+      padding: 13px;
+      font-size: 15px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #2c2c2c;
+      color: #fff;
+    }
+    .btn-login {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      background: #1976d2;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn-login:hover { background: #1565c0; }
+    .erro-msg { color: #ef5350; font-size: 13px; text-align: center; margin-top: 10px; min-height: 18px; }
+
+    /* TELA DO MAPA */
+    #telaMapa {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+    }
+
+    /* Barra Superior */
+    .topbar {
+      background: #1e1e1e;
+      border-bottom: 1px solid #333;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      z-index: 1000;
+    }
+    .filtro-grupo {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .filtro-grupo label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #aaa;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+    .filtro-grupo select,
+    .filtro-grupo input[type="date"] {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #2c2c2c;
+      color: #fff;
+      font-size: 14px;
+      min-width: 145px;
+    }
+    .btn {
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+    }
+    .btn-primario { background: #1976d2; }
+    .btn-primario:hover { background: #1565c0; }
+    .btn-exportar { background: #2e7d32; }
+    .btn-exportar:hover { background: #1b5e20; }
+    .btn-sair {
+      background: transparent;
+      border: 1px solid #ef5350;
+      color: #ef5350;
+      margin-left: auto;
+    }
+    .btn-sair:hover { background: rgba(239, 83, 80, 0.12); }
+
+    /* Barra de Resumo */
+    .resumo-bar {
+      background: #181818;
+      border-bottom: 1px solid #2c2c2c;
+      padding: 8px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 13px;
+      color: #ccc;
+    }
+    .resumo-item b { color: #fff; }
+    .resumo-status { margin-left: auto; color: #64b5f6; font-weight: 500; }
+
+    /* Container do Mapa */
+    #map {
+      flex: 1;
+      width: 100%;
+      background: #e5e3df;
+    }
+
+    /* Etiqueta fixa em cima do ponto */
+    .leaflet-tooltip.etiqueta-ponto {
+      background: rgba(20, 20, 20, 0.9);
+      color: #ffffff;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      white-space: nowrap;
+    }
+    .leaflet-tooltip-top.etiqueta-ponto::before {
+      border-top-color: rgba(20, 20, 20, 0.9);
+    }
+
+    /* Popup ao clicar */
+    .popup-conteudo {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #222;
+    }
+    .popup-conteudo a {
+      display: inline-block;
+      margin-top: 6px;
+      color: #1976d2;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .popup-conteudo a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <!-- TELA DE LOGIN DO GESTOR -->
+  <div id="telaLogin">
+    <h2>Painel de Rotas</h2>
+    <p class="sub">Acesso restrito a Gestores</p>
+    <input type="text" id="inputId" class="campo" placeholder="ID do Gestor (ex: admin)" autocomplete="username">
+    <input type="password" id="inputSenha" class="campo" placeholder="Senha" autocomplete="current-password">
+    <button class="btn-login" onclick="fazerLogin()">Entrar no Mapa</button>
+    <div id="msgLogin" class="erro-msg"></div>
+  </div>
+
+  <!-- TELA PRINCIPAL DO MAPA -->
+  <div id="telaMapa">
+    <div class="topbar">
+      <div class="filtro-grupo">
+        <label for="filtroData">Data</label>
+        <input type="date" id="filtroData" onchange="aplicarFiltros()">
+      </div>
+
+      <div class="filtro-grupo">
+        <label for="filtroOperacao">Operação</label>
+        <select id="filtroOperacao" onchange="aplicarFiltros()">
+          <option value="subida">Subida (Manhã)</option>
+          <option value="descida">Descida (Tarde/Noite)</option>
+          <option value="todas">Todas</option>
+        </select>
+      </div>
+
+      <div class="filtro-grupo">
+        <label for="filtroRota">Rota</label>
+        <select id="filtroRota" onchange="aplicarFiltros()">
+          <option value="">Carregando...</option>
+        </select>
+      </div>
+
+      <button class="btn btn-primario" onclick="carregarDadosBanco()">Atualizar</button>
+
+      <div class="filtro-grupo">
+        <label for="formatoExport">Exportar Pontos</label>
+        <div style="display:flex; gap:6px;">
+          <select id="formatoExport" style="min-width:115px;">
+            <option value="kml">KML</option>
+            <option value="kmz">KMZ</option>
+            <option value="geojson">GeoJSON</option>
+            <option value="shp">Shapefile (.zip)</option>
+          </select>
+          <button class="btn btn-exportar" onclick="exportarPontos()">Baixar</button>
+        </div>
+      </div>
+
+      <button class="btn btn-sair" onclick="fazerLogout()">Sair</button>
+    </div>
+
+    <div class="resumo-bar">
+      <div class="resumo-item">Total de paradas: <b id="resTotal">0</b></div>
+      <div class="resumo-item">1ª parada: <b id="resPrimeira">--:--:--</b></div>
+      <div class="resumo-item">Última parada: <b id="resUltima">--:--:--</b></div>
+      <div class="resumo-item">Duração: <b id="resDuracao">--</b></div>
+      <div class="resumo-status" id="resStatus">Pronto</div>
+    </div>
+
+    <div id="map"></div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. CONFIGURAÇÃO SUPABASE E CONSTANTES
+    // ==========================================
+    const SUPABASE_URL = 'https://iibzqsubxqcelsrvznhz.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_7xYJUFvPOBvSA8eBxVu3Sg_bSPN_6OG';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const DOMINIO_GESTOR = '@gestor.local';
+    const FUSO_LOCAL = 'America/Recife';
+
+    let map = null;
+    let camadaPontos = null;
+    let todosRegistros = [];
+    let pontosFiltrados = [];
+
+    // ==========================================
+    // 2. AUTENTICAÇÃO EXCLUSIVA DE GESTOR
+    // ==========================================
+    async function inicializar() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session && session.user.email.endsWith(DOMINIO_GESTOR)) {
+        abrirMapa();
+      } else {
+        if (session) await supabaseClient.auth.signOut();
+        document.getElementById('telaLogin').style.display = 'block';
+        document.getElementById('telaMapa').style.display = 'none';
+      }
+    }
+
+    async function fazerLogin() {
+      const idDigitado = document.getElementById('inputId').value.trim();
+      const senha = document.getElementById('inputSenha').value;
+      const msg = document.getElementById('msgLogin');
+      msg.textContent = '';
+
+      if (!idDigitado || !senha) {
+        msg.textContent = 'Preencha ID e senha.';
+        return;
+      }
+
+      const email = idDigitado.includes('@') ? idDigitado : `${idDigitado}${DOMINIO_GESTOR}`;
+
+      if (!email.endsWith(DOMINIO_GESTOR)) {
+        msg.textContent = 'Acesso permitido apenas para contas de Gestor.';
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: senha });
+
+      if (error) {
+        msg.textContent = 'ID ou senha inválidos.';
+        return;
+      }
+
+      if (!data.user.email.endsWith(DOMINIO_GESTOR)) {
+        await supabaseClient.auth.signOut();
+        msg.textContent = 'Esta conta não tem permissão para acessar o mapa.';
+        return;
+      }
+
+      abrirMapa();
+    }
+
+    async function fazerLogout() {
+      await supabaseClient.auth.signOut();
+      location.reload();
+    }
+
+    // Permite apertar Enter na tela de login
+    document.getElementById('inputSenha').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') fazerLogin();
+    });
+
+    // ==========================================
+    // 3. INICIALIZAÇÃO DO MAPA (LEAFLET)
+    // ==========================================
+    function abrirMapa() {
+      document.getElementById('telaLogin').style.display = 'none';
+      document.getElementById('telaMapa').style.display = 'flex';
+
+      // Define a data de hoje no fuso de Recife
+      document.getElementById('filtroData').value = obterDataLocalISO(new Date());
+
+      if (!map) {
+        const ruasLimpo = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 20
+        });
+
+        const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap',
+          maxZoom: 19
+        });
+
+        const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19
+        });
+
+        map = L.map('map', {
+          center: [-7.95, -34.88], // Região Metropolitana do Recife
+          zoom: 12,
+          layers: [ruasLimpo]
+        });
+
+        L.control.layers({
+          'Mapa (Ruas)': ruasLimpo,
+          'OpenStreetMap': osm,
+          'Satélite': satelite
+        }, null, { position: 'topright' }).addTo(map);
+
+        camadaPontos = L.layerGroup().addTo(map);
+      }
+
+      carregarDadosBanco();
+    }
+
+    // ==========================================
+    // 4. CARREGAMENTO E FILTRAGEM DOS DADOS
+    // ==========================================
+    function obterDataLocalISO(dataObj) {
+      const partes = new Intl.DateTimeFormat('en-CA', {
+        timeZone: FUSO_LOCAL,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(dataObj);
+      const y = partes.find(p => p.type === 'year').value;
+      const m = partes.find(p => p.type === 'month').value;
+      const d = partes.find(p => p.type === 'day').value;
+      return `${y}-${m}-${d}`;
+    }
+
+    function obterHoraLocal(dataObj) {
+      return new Intl.DateTimeFormat('pt-BR', {
+        timeZone: FUSO_LOCAL,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(dataObj);
+    }
+
+    function obterDataBR(dataObj) {
+      return new Intl.DateTimeFormat('pt-BR', {
+        timeZone: FUSO_LOCAL,
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      }).format(dataObj);
+    }
+
+    async function carregarDadosBanco() {
+      const status = document.getElementById('resStatus');
+      status.textContent = 'Carregando dados...';
+
+      const { data, error } = await supabaseClient
+        .from('paradas_rotas')
+        .select('id, horario_coleta, rota, tipo_operacao, lat, lon, precisao')
+        .order('horario_coleta', { ascending: true });
+
+      if (error) {
+        status.textContent = 'Erro ao carregar: ' + error.message;
+        return;
+      }
+
+      todosRegistros = (data || []).map(item => {
+        const dt = new Date(item.horario_coleta);
+        return {
+          ...item,
+          dataObj: dt,
+          dataISO: obterDataLocalISO(dt),
+          dataBR: obterDataBR(dt),
+          horaLocal: obterHoraLocal(dt)
+        };
+      });
+
+      preencherSelectRotas();
+      aplicarFiltros();
+      status.textContent = `Atualizado às ${obterHoraLocal(new Date())}`;
+    }
+
+    function preencherSelectRotas() {
+      const select = document.getElementById('filtroRota');
+      const valorAtual = select.value;
+      const rotasUnicas = [...new Set(todosRegistros.map(r => r.rota))].sort();
+
+      select.innerHTML = '';
+      if (rotasUnicas.length === 0) {
+        select.innerHTML = '<option value="">Nenhuma rota</option>';
+        return;
+      }
+
+      const optTodas = document.createElement('option');
+      optTodas.value = '__TODAS__';
+      optTodas.textContent = 'Todas as Rotas';
+      select.appendChild(optTodas);
+
+      rotasUnicas.forEach(rota => {
+        const opt = document.createElement('option');
+        opt.value = rota;
+        opt.textContent = rota;
+        select.appendChild(opt);
+      });
+
+      if (valorAtual && (valorAtual === '__TODAS__' || rotasUnicas.includes(valorAtual))) {
+        select.value = valorAtual;
+      } else {
+        select.value = rotasUnicas[0];
+      }
+    }
+
+    function aplicarFiltros() {
+      const dataSel = document.getElementById('filtroData').value;
+      const opSel = document.getElementById('filtroOperacao').value;
+      const rotaSel = document.getElementById('filtroRota').value;
+
+      pontosFiltrados = todosRegistros
+        .filter(r => {
+          if (dataSel && r.dataISO !== dataSel) return false;
+          if (opSel !== 'todas' && r.tipo_operacao !== opSel) return false;
+          if (rotaSel && rotaSel !== '__TODAS__' && r.rota !== rotaSel) return false;
+          return true;
+        })
+        .sort((a, b) => a.dataObj - b.dataObj)
+        .map((r, idx) => ({ ...r, sequencia: idx + 1 }));
+
+      desenharPontosNoMapa();
+      atualizarResumo();
+    }
+
+    function desenharPontosNoMapa() {
+      camadaPontos.clearLayers();
+      if (pontosFiltrados.length === 0) return;
+
+      const limites = [];
+
+      pontosFiltrados.forEach(p => {
+        const cor = p.tipo_operacao === 'subida' ? '#1976d2' : '#e65100';
+        const marcador = L.circleMarker([p.lat, p.lon], {
+          radius: 8,
+          fillColor: cor,
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.95
+        });
+
+        // Etiqueta fixa em cima do ponto: "1° Ponto | hh:mm:ss"
+        marcador.bindTooltip(`${p.sequencia}° Ponto | ${p.horaLocal}`, {
+          permanent: true,
+          direction: 'top',
+          offset: [0, -8],
+          className: 'etiqueta-ponto'
+        });
+
+        // Balão detalhado ao clicar
+        const linkGMaps = `https://www.google.com/maps?q=${p.lat},${p.lon}`;
+        marcador.bindPopup(`
+          <div class="popup-conteudo">
+            <b>${p.sequencia}° Ponto — ${p.rota}</b><br>
+            <b>Operação:</b> ${p.tipo_operacao}<br>
+            <b>Data:</b> ${p.dataBR}<br>
+            <b>Horário local:</b> ${p.horaLocal}<br>
+            <b>Precisão GPS:</b> ±${Math.round(p.precisao || 0)} m<br>
+            <b>Coordenadas:</b> ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}<br>
+            <a href="${linkGMaps}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a>
+          </div>
+        `);
+
+        marcador.addTo(camadaPontos);
+        limites.push([p.lat, p.lon]);
+      });
+
+      if (limites.length === 1) {
+        map.setView(limites[0], 17);
+      } else {
+        map.fitBounds(limites, { padding: [50, 50], maxZoom: 18 });
+      }
+    }
+
+    function atualizarResumo() {
+      const total = pontosFiltrados.length;
+      document.getElementById('resTotal').textContent = total;
+
+      if (total === 0) {
+        document.getElementById('resPrimeira').textContent = '--:--:--';
+        document.getElementById('resUltima').textContent = '--:--:--';
+        document.getElementById('resDuracao').textContent = '--';
+        return;
+      }
+
+      const primeiro = pontosFiltrados[0];
+      const ultimo = pontosFiltrados[total - 1];
+      document.getElementById('resPrimeira').textContent = primeiro.horaLocal;
+      document.getElementById('resUltima').textContent = ultimo.horaLocal;
+
+      const diffMs = Math.max(0, ultimo.dataObj - primeiro.dataObj);
+      const totalMin = Math.floor(diffMs / 60000);
+      const horas = Math.floor(totalMin / 60);
+      const mins = totalMin % 60;
+      const segs = Math.floor((diffMs % 60000) / 1000);
+      document.getElementById('resDuracao').textContent =
+        horas > 0 ? `${horas}h ${String(mins).padStart(2, '0')}m` : `${mins}m ${String(segs).padStart(2, '0')}s`;
+    }
+
+    // ==========================================
+    // 5. EXPORTAÇÃO (KML, KMZ, GEOJSON, SHAPEFILE)
+    // ==========================================
+    function escaparXML(str) {
+      return String(str).replace(/[<>&'"]/g, c => ({
+        '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+      }[c]));
+    }
+
+    function gerarNomeArquivoBase() {
+      const dataSel = document.getElementById('filtroData').value || 'sem_data';
+      const opSel = document.getElementById('filtroOperacao').value;
+      const rotaSel = (document.getElementById('filtroRota').value || 'rotas')
+        .replace(/[^a-zA-Z0-9_-]/g, '_');
+      return `paradas_${rotaSel}_${opSel}_${dataSel}`;
+    }
+
+    function baixarBlob(blob, nomeArquivo) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nomeArquivo;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function gerarConteudoKML(pontos) {
+      const placemarks = pontos.map(p => `
+    <Placemark>
+      <name>${escaparXML(`${p.sequencia}° Ponto | ${p.horaLocal}`)}</name>
+      <description><![CDATA[
+        <b>Rota:</b> ${escaparXML(p.rota)}<br/>
+        <b>Sequência:</b> ${p.sequencia}° Ponto<br/>
+        <b>Operação:</b> ${escaparXML(p.tipo_operacao)}<br/>
+        <b>Data:</b> ${p.dataBR}<br/>
+        <b>Horário Local:</b> ${p.horaLocal}<br/>
+        <b>Precisão GPS:</b> ±${Math.round(p.precisao || 0)} m<br/>
+        <b>Latitude:</b> ${p.lat}<br/>
+        <b>Longitude:</b> ${p.lon}
+      ]]></description>
+      <Point>
+        <coordinates>${p.lon},${p.lat},0</coordinates>
+      </Point>
+    </Placemark>`).join('');
+
+      return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>${escaparXML(gerarNomeArquivoBase())}</name>${placemarks}
+  </Document>
+</kml>`;
+    }
+
+    function gerarConteudoGeoJSON(pontos) {
+      return JSON.stringify({
+        type: 'FeatureCollection',
+        features: pontos.map(p => ({
+          type: 'Feature',
+          geometry: {
+            type: 'Point',
+            coordinates: [p.lon, p.lat]
+          },
+          properties: {
+            sequencia: `${p.sequencia}° Ponto`,
+            ordem: p.sequencia,
+            rota: p.rota,
+            operacao: p.tipo_operacao,
+            data: p.dataBR,
+            horario: p.horaLocal,
+            precisao_m: Math.round(p.precisao || 0),
+            lat: p.lat,
+            lon: p.lon
+          }
+        }))
+      }, null, 2);
+    }
+
+    // Gerador puro de Shapefile (Point WGS84: .shp, .shx, .dbf, .prj)
+    async function gerarShapefileZip(pontos, nomeBase) {
+      const n = pontos.length;
+      const minX = Math.min(...pontos.map(p => p.lon));
+      const maxX = Math.max(...pontos.map(p => p.lon));
+      const minY = Math.min(...pontos.map(p => p.lat));
+      const maxY = Math.max(...pontos.map(p => p.lat));
+
+      // 1. .SHP (100 bytes header + 28 bytes por ponto)
+      const shpLenBytes = 100 + n * 28;
+      const shpBuf = new ArrayBuffer(shpLenBytes);
+      const shpView = new DataView(shpBuf);
+      shpView.setInt32(0, 9994, false);
+      shpView.setInt32(24, shpLenBytes / 2, false);
+      shpView.setInt32(28, 1000, true);
+      shpView.setInt32(32, 1, true); // Point
+      shpView.setFloat64(36, minX, true);
+      shpView.setFloat64(44, minY, true);
+      shpView.setFloat64(52, maxX, true);
+      shpView.setFloat64(60, maxY, true);
+
+      // 2. .SHX (100 bytes header + 8 bytes por ponto)
+      const shxLenBytes = 100 + n * 8;
+      const shxBuf = new ArrayBuffer(shxLenBytes);
+      const shxView = new DataView(shxBuf);
+      shxView.setInt32(0, 9994, false);
+      shxView.setInt32(24, shxLenBytes / 2, false);
+      shxView.setInt32(28, 1000, true);
+      shxView.setInt32(32, 1, true);
+      shxView.setFloat64(36, minX, true);
+      shxView.setFloat64(44, minY, true);
+      shxView.setFloat64(52, maxX, true);
+      shxView.setFloat64(60, maxY, true);
+
+      for (let i = 0; i < n; i++) {
+        const offsetWords = (100 + i * 28) / 2;
+        const pOff = 100 + i * 28;
+        shpView.setInt32(pOff, i + 1, false);
+        shpView.setInt32(pOff + 4, 10, false); // 20 bytes = 10 words
+        shpView.setInt32(pOff + 8, 1, true);   // Point
+        shpView.setFloat64(pOff + 12, pontos[i].lon, true);
+        shpView.setFloat64(pOff + 20, pontos[i].lat, true);
+
+        const xOff = 100 + i * 8;
+        shxView.setInt32(xOff, offsetWords, false);
+        shxView.setInt32(xOff + 4, 10, false);
+      }
+
+      // 3. .DBF (Tabela de atributos)
+      const campos = [
+        { nome: 'ORDEM', tipo: 'N', tam: 6, dec: 0 },
+        { nome: 'PONTO', tipo: 'C', tam: 15, dec: 0 },
+        { nome: 'ROTA', tipo: 'C', tam: 40, dec: 0 },
+        { nome: 'OPERACAO', tipo: 'C', tam: 12, dec: 0 },
+        { nome: 'DATA', tipo: 'C', tam: 12, dec: 0 },
+        { nome: 'HORARIO', tipo: 'C', tam: 10, dec: 0 },
+        { nome: 'PRECISAO', tipo: 'N', tam: 8, dec: 0 }
+      ];
+      const headerLen = 32 + campos.length * 32 + 1;
+      const recLen = 1 + campos.reduce((acc, c) => acc + c.tam, 0);
+      const dbfBuf = new ArrayBuffer(headerLen + n * recLen + 1);
+      const dbfBytes = new Uint8Array(dbfBuf);
+      const dbfView = new DataView(dbfBuf);
+      const agora = new Date();
+
+      dbfBytes[0] = 3;
+      dbfBytes[1] = agora.getFullYear() - 1900;
+      dbfBytes[2] = agora.getMonth() + 1;
+      dbfBytes[3] = agora.getDate();
+      dbfView.setInt32(4, n, true);
+      dbfView.setInt16(8, headerLen, true);
+      dbfView.setInt16(10, recLen, true);
+
+      const enc = new TextEncoder();
+      campos.forEach((c, idx) => {
+        const off = 32 + idx * 32;
+        const nomeBytes = enc.encode(c.nome);
+        dbfBytes.set(nomeBytes.slice(0, 10), off);
+        dbfBytes[off + 11] = c.tipo.charCodeAt(0);
+        dbfBytes[off + 16] = c.tam;
+        dbfBytes[off + 17] = c.dec;
+      });
+      dbfBytes[headerLen - 1] = 0x0D;
+
+      const limparASCII = (txt) => String(txt)
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\x20-\x7E]/g, '');
+
+      pontos.forEach((p, idx) => {
+        let pos = headerLen + idx * recLen;
+        dbfBytes[pos++] = 0x20; // Registro ativo
+        const valores = [
+          String(p.sequencia),
+          `${p.sequencia}o Ponto`,
+          p.rota,
+          p.tipo_operacao,
+          p.dataBR,
+          p.horaLocal,
+          String(Math.round(p.precisao || 0))
+        ];
+        campos.forEach((c, ci) => {
+          const val = limparASCII(valores[ci]).slice(0, c.tam);
+          const padded = c.tipo === 'N' ? val.padStart(c.tam, ' ') : val.padEnd(c.tam, ' ');
+          for (let k = 0; k < c.tam; k++) dbfBytes[pos + k] = padded.charCodeAt(k);
+          pos += c.tam;
+        });
+      });
+      dbfBytes[dbfBytes.length - 1] = 0x1A;
+
+      // 4. .PRJ (WGS 84 / EPSG:4326)
+      const prj = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+
+      const zip = new JSZip();
+      zip.file(`${nomeBase}.shp`, shpBuf);
+      zip.file(`${nomeBase}.shx`, shxBuf);
+      zip.file(`${nomeBase}.dbf`, dbfBuf);
+      zip.file(`${nomeBase}.prj`, prj);
+      return await zip.generateAsync({ type: 'blob' });
+    }
+
+    async function exportarPontos() {
+      if (pontosFiltrados.length === 0) {
+        alert('Não há pontos filtrados na tela para exportar.');
+        return;
+      }
+
+      const formato = document.getElementById('formatoExport').value;
+      const nomeBase = gerarNomeArquivoBase();
+
+      if (formato === 'kml') {
+        const kml = gerarConteudoKML(pontosFiltrados);
+        baixarBlob(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }), `${nomeBase}.kml`);
+      } else if (formato === 'kmz') {
+        const zip = new JSZip();
+        zip.file('doc.kml', gerarConteudoKML(pontosFiltrados));
+        const blob = await zip.generateAsync({ type: 'blob' });
+        baixarBlob(blob, `${nomeBase}.kmz`);
+      } else if (formato === 'geojson') {
+        const geojson = gerarConteudoGeoJSON(pontosFiltrados);
+        baixarBlob(new Blob([geojson], { type: 'application/geo+json' }), `${nomeBase}.geojson`);
+      } else if (formato === 'shp') {
+        const blob = await gerarShapefileZip(pontosFiltrados, nomeBase);
+        baixarBlob(blob, `${nomeBase}_shapefile.zip`);
+      }
+    }
+
+    inicializar();
+  </script>
+</body>
+</html>
