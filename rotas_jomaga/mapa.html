@@ -751,12 +751,12 @@
           <meta charset="UTF-8">
           <title>${escaparHTML(nomeRelatorio)}</title>
           <style>
-            @page { size: A4 landscape; margin: 12mm; }
+            @page { size: A4 portrait; margin: 12mm; }
             body { font-family: Arial, sans-serif; color: #222; font-size: 10px; }
             h1 { margin: 0 0 8px; font-size: 18px; }
             .filtros { margin-bottom: 12px; line-height: 1.6; }
-            table { width: 100%; border-collapse: collapse; }
-            th, td { border: 1px solid #777; padding: 5px; text-align: left; }
+            table { width: max-content; max-width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #777; padding: 5px; text-align: left; white-space: nowrap; }
             th { background: #e8e8e8; }
             tr { page-break-inside: avoid; }
             thead { display: table-header-group; }
