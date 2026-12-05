@@ -37,6 +37,15 @@ create policy "conta pode consultar sua rota"
   to authenticated
   using (user_id = auth.uid());
 
+drop policy if exists "gestores podem consultar todas as rotas" on public.contas_rotas;
+create policy "gestores podem consultar todas as rotas"
+  on public.contas_rotas
+  for select
+  to authenticated
+  using (
+    lower(coalesce(auth.jwt()->>'email', '')) like '%@gestor.local'
+  );
+
 create or replace function public.rota_conta_autenticada()
 returns text
 language sql

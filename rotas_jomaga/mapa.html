@@ -515,19 +515,32 @@
         })
         .filter(Boolean);
 
-      preencherSelectRotas();
+      const { data: contasRotas, error: erroRotas } = await supabaseClient
+        .from('contas_rotas')
+        .select('rota')
+        .order('rota', { ascending: true });
+
+      if (requisicaoAtual !== requisicaoDados) return;
+
+      const rotasConfiguradas = (contasRotas || [])
+        .map(conta => typeof conta.rota === 'string' ? conta.rota.trim() : '')
+        .filter(Boolean);
+      const rotasHistoricas = todosRegistros
+        .map(registro => typeof registro.rota === 'string' ? registro.rota.trim() : '')
+        .filter(Boolean);
+
+      preencherSelectRotas([...new Set([...rotasConfiguradas, ...rotasHistoricas])]);
       aplicarFiltros();
-      status.textContent = `Atualizado às ${obterHoraLocal(new Date())}`;
+      status.textContent = erroRotas
+        ? `Pontos carregados, mas houve erro ao listar rotas: ${erroRotas.message}`
+        : `Atualizado às ${obterHoraLocal(new Date())}`;
     }
 
-    function preencherSelectRotas() {
+    function preencherSelectRotas(rotas) {
       const select = document.getElementById('filtroRota');
       const valorAtual = select.value;
-      const rotasUnicas = [...new Set(
-        todosRegistros
-          .map(r => typeof r.rota === 'string' ? r.rota.trim() : '')
-          .filter(Boolean)
-      )].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const rotasUnicas = [...new Set(rotas)]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
       select.innerHTML = '';
       if (rotasUnicas.length === 0) {
