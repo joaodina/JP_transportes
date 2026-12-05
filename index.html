@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Registro de Paradas - Rotas</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #121212;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Tela de Login */
+    #telaLogin {
+      margin: auto;
+      width: 100%;
+      max-width: 380px;
+      background: #1e1e1e;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    #telaLogin h2 { margin-top: 0; text-align: center; }
+    .campo {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #2c2c2c;
+      color: #fff;
+    }
+    .btn-login {
+      width: 100%;
+      padding: 15px;
+      font-size: 18px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      background: #1976d2;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    /* Tela Principal */
+    #telaApp {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      max-width: 500px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 14px;
+      color: #aaa;
+    }
+    .btn-sair {
+      background: transparent;
+      color: #ef5350;
+      border: 1px solid #ef5350;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Caixa da Rota */
+    .label-rota {
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 6px;
+      display: block;
+      color: #ccc;
+    }
+    .grupo-rota {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .grupo-rota input {
+      flex: 1;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #2c2c2c;
+      color: #fff;
+    }
+    .grupo-rota input:disabled {
+      background: #1a1a1a;
+      color: #888;
+      border-color: #333;
+    }
+    .btn-salvar-rota {
+      padding: 0 18px;
+      font-size: 15px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      background: #1976d2;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn-salvar-rota:disabled {
+      background: #333;
+      color: #666;
+      cursor: not-allowed;
+    }
+
+    /* Botão Central Grande */
+    .area-central {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0 20px 0;
+    }
+    #btnGravarPonto {
+      width: 100%;
+      height: 180px;
+      font-size: 28px;
+      font-weight: bold;
+      border: none;
+      border-radius: 18px;
+      background: #2e7d32;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(46, 125, 50, 0.4);
+      transition: transform 0.1s, background 0.2s;
+      user-select: none;
+    }
+    #btnGravarPonto:active {
+      transform: scale(0.97);
+      background: #1b5e20;
+    }
+    #btnGravarPonto:disabled {
+      background: #333;
+      color: #777;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* Painel de Status */
+    .painel {
+      background: #1e1e1e;
+      padding: 14px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      border: 1px solid #2c2c2c;
+    }
+    .ok { color: #4caf50; }
+    .aviso { color: #ff9800; }
+    .erro { color: #ef5350; }
+    .link-editar {
+      font-size: 12px;
+      color: #64b5f6;
+      background: none;
+      border: none;
+      padding: 0;
+      margin-left: 8px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TELA DE LOGIN -->
+  <div id="telaLogin">
+    <h2>Acesso Motorista</h2>
+    <input type="text" id="inputId" class="campo" placeholder="ID (ex: onibus01)" autocomplete="username">
+    <input type="password" id="inputSenha" class="campo" placeholder="Senha" autocomplete="current-password">
+    <button class="btn-login" onclick="fazerLogin()">Entrar</button>
+    <p id="msgLogin" class="erro" style="text-align:center; font-size:14px; margin-bottom:0;"></p>
+  </div>
+
+  <!-- TELA PRINCIPAL -->
+  <div id="telaApp">
+    <div class="topo">
+      <span>Motorista: <b id="lblUsuario">-</b></span>
+      <button class="btn-sair" onclick="fazerLogout()">Sair</button>
+    </div>
+
+    <label class="label-rota" for="inputRota">
+      Rota
+      <button id="btnEditarRota" class="link-editar" style="display:none;" onclick="habilitarEdicaoRota()">(alterar)</button>
+    </label>
+    <div class="grupo-rota">
+      <input type="text" id="inputRota" placeholder="Ex: Rota 01 - Paulista">
+      <button id="btnSalvarRota" class="btn-salvar-rota" onclick="salvarRota()">Salvar</button>
+    </div>
+
+    <div class="area-central">
+      <button id="btnGravarPonto" onclick="gravarPonto()" disabled>
+        Gravar Ponto
+      </button>
+    </div>
+
+    <div class="painel" id="painelStatus">
+      Aguardando GPS...
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. CONFIGURAÇÃO DO SUPABASE
+    // ==========================================
+    const SUPABASE_URL = 'https://iibzqsubxqcelsrvznhz.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_7xYJUFvPOBvSA8eBxVu3Sg_bSPN_6OG';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const CHAVE_ROTA = 'gps_rota_salva';
+    const CHAVE_FILA = 'gps_fila_offline';
+    const DOMINIO_AUTH = '@rotas.local';
+
+    let ultimaPosicao = null;
+    let watchId = null;
+    let wakeLock = null;
+    let enviandoFila = false;
+    let ultimoFeedback = 'Pronto para gravar.';
+
+    // ==========================================
+    // 2. INICIALIZAÇÃO E AUTENTICAÇÃO
+    // ==========================================
+    async function inicializar() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        entrarNoApp(session.user);
+      } else {
+        document.getElementById('telaLogin').style.display = 'block';
+        document.getElementById('telaApp').style.display = 'none';
+      }
+    }
+
+    async function fazerLogin() {
+      const idDigitado = document.getElementById('inputId').value.trim();
+      const senha = document.getElementById('inputSenha').value;
+      const msg = document.getElementById('msgLogin');
+      msg.textContent = '';
+
+      if (!idDigitado || !senha) {
+        msg.textContent = 'Preencha ID e senha.';
+        return;
+      }
+
+      const email = idDigitado.includes('@') ? idDigitado : `${idDigitado}${DOMINIO_AUTH}`;
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: senha });
+
+      if (error) {
+        msg.textContent = 'ID ou senha inválidos.';
+        return;
+      }
+
+      entrarNoApp(data.user);
+    }
+
+    async function fazerLogout() {
+      if (!confirm('Deseja realmente sair da conta?')) return;
+      pararGPS();
+      liberarWakeLock();
+      await supabaseClient.auth.signOut();
+      location.reload();
+    }
+
+    function entrarNoApp(user) {
+      document.getElementById('telaLogin').style.display = 'none';
+      document.getElementById('telaApp').style.display = 'flex';
+      document.getElementById('lblUsuario').textContent = user.email.replace(DOMINIO_AUTH, '');
+
+      carregarRotaSalva();
+      iniciarGPSAquecido();
+      ativarWakeLock();
+      sincronizarFila();
+      atualizarPainel();
+    }
+
+    // ==========================================
+    // 3. CONTROLE DA ROTA (LOCALSTORAGE)
+    // ==========================================
+    function carregarRotaSalva() {
+      const rotaSalva = localStorage.getItem(CHAVE_ROTA);
+      if (rotaSalva) {
+        document.getElementById('inputRota').value = rotaSalva;
+        bloquearRotaUI(true);
+      }
+    }
+
+    function salvarRota() {
+      const rota = document.getElementById('inputRota').value.trim();
+      if (!rota) {
+        alert('Digite o nome da Rota antes de salvar.');
+        return;
+      }
+      localStorage.setItem(CHAVE_ROTA, rota);
+      bloquearRotaUI(true);
+      atualizarPainel();
+    }
+
+    function habilitarEdicaoRota() {
+      if (!confirm('Deseja alterar o nome da Rota?')) return;
+      bloquearRotaUI(false);
+      document.getElementById('inputRota').focus();
+    }
+
+    function bloquearRotaUI(travar) {
+      document.getElementById('inputRota').disabled = travar;
+      document.getElementById('btnSalvarRota').disabled = travar;
+      document.getElementById('btnEditarRota').style.display = travar ? 'inline' : 'none';
+      document.getElementById('btnGravarPonto').disabled = !travar;
+    }
+
+    // ==========================================
+    // 4. WAKE LOCK (TELA ACESA) E RETORNO DO WHATSAPP
+    // ==========================================
+    async function ativarWakeLock() {
+      if ('wakeLock' in navigator) {
+        try {
+          wakeLock = await navigator.wakeLock.request('screen');
+          atualizarPainel();
+        } catch (err) {
+          console.warn('WakeLock não ativado:', err.message);
+        }
+      }
+    }
+
+    function liberarWakeLock() {
+      if (wakeLock) {
+        wakeLock.release();
+        wakeLock = null;
+      }
+    }
+
+    // Reativa WakeLock, GPS e tenta sincronizar ao voltar do WhatsApp / segundo plano
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && document.getElementById('telaApp').style.display === 'flex') {
+        ativarWakeLock();
+        if (watchId === null) iniciarGPSAquecido();
+        sincronizarFila();
+      }
+    });
+
+    // Tenta enviar fila assim que a internet voltar
+    window.addEventListener('online', () => {
+      sincronizarFila();
+    });
+
+    // ==========================================
+    // 5. GPS AQUECIDO EM MEMÓRIA (NÃO ENVIA SOZINHO)
+    // ==========================================
+    function iniciarGPSAquecido() {
+      if (!navigator.geolocation) {
+        ultimoFeedback = 'GPS não suportado neste aparelho.';
+        atualizarPainel();
+        return;
+      }
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          ultimaPosicao = pos;
+          atualizarPainel();
+        },
+        (err) => {
+          ultimoFeedback = `Aviso GPS: ${err.message}`;
+          atualizarPainel();
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    }
+
+    function pararGPS() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+    }
+
+    // ==========================================
+    // 6. GRAVAR PONTO (ENVIO ÚNICO + FILA OFFLINE)
+    // ==========================================
+    async function gravarPonto() {
+      const rota = localStorage.getItem(CHAVE_ROTA);
+      if (!rota) {
+        alert('Salve o nome da Rota primeiro.');
+        return;
+      }
+
+      // Garante que o WakeLock esteja ativo após interação do usuário
+      if (!wakeLock || wakeLock.released) ativarWakeLock();
+
+      if (!ultimaPosicao) {
+        ultimoFeedback = 'Aguardando sinal de GPS. Tente em 2 segundos.';
+        atualizarPainel();
+        return;
+      }
+
+      const agora = new Date();
+      const horaLocal = agora.getHours();
+      const tipoOperacao = horaLocal < 12 ? 'subida' : 'descida';
+
+      const registro = {
+        rota: rota,
+        horario_coleta: agora.toISOString(),
+        tipo_operacao: tipoOperacao,
+        lat: ultimaPosicao.coords.latitude,
+        lon: ultimaPosicao.coords.longitude,
+        precisao: Math.round(ultimaPosicao.coords.accuracy)
+      };
+
+      // Feedback tátil (vibração curta se o celular suportar)
+      if (navigator.vibrate) navigator.vibrate(80);
+
+      // Adiciona na fila local primeiro (garante que nunca se perde)
+      const fila = obterFila();
+      fila.push(registro);
+      salvarFila(fila);
+
+      ultimoFeedback = `Ponto capturado (${agora.toLocaleTimeString()} - ${tipoOperacao}).`;
+      atualizarPainel();
+
+      // Tenta enviar imediatamente para o Supabase
+      await sincronizarFila();
+    }
+
+    function obterFila() {
+      try {
+        return JSON.parse(localStorage.getItem(CHAVE_FILA)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function salvarFila(fila) {
+      localStorage.setItem(CHAVE_FILA, JSON.stringify(fila));
+    }
+
+    async function sincronizarFila() {
+      if (enviandoFila || !navigator.onLine) {
+        atualizarPainel();
+        return;
+      }
+
+      const fila = obterFila();
+      if (fila.length === 0) {
+        atualizarPainel();
+        return;
+      }
+
+      enviandoFila = true;
+      try {
+        const { error } = await supabaseClient
+          .from('paradas_rotas')
+          .insert(fila);
+
+        if (!error) {
+          salvarFila([]); // Limpa a fila apenas se o Supabase confirmou a gravação
+          ultimoFeedback = `Enviado com sucesso (${fila.length} ponto${fila.length > 1 ? 's' : ''}) às ${new Date().toLocaleTimeString()}.`;
+        } else {
+          ultimoFeedback = `Salvo offline (erro servidor: ${error.message}).`;
+        }
+      } catch (err) {
+        ultimoFeedback = 'Sem conexão. Pontos salvos no aparelho.';
+      } finally {
+        enviandoFila = false;
+        atualizarPainel();
+      }
+    }
+
+    // ==========================================
+    // 7. ATUALIZAÇÃO DO PAINEL
+    // ==========================================
+    function atualizarPainel() {
+      const fila = obterFila();
+      const online = navigator.onLine;
+      const wakeAtivo = wakeLock && !wakeLock.released;
+      const precisaoTxt = ultimaPosicao ? `±${Math.round(ultimaPosicao.coords.accuracy)} m` : 'Buscando...';
+
+      document.getElementById('painelStatus').innerHTML = `
+        <b>Status:</b> <span class="${fila.length > 0 ? 'aviso' : 'ok'}">${ultimoFeedback}</span><br>
+        <b>Internet:</b> <span class="${online ? 'ok' : 'erro'}">${online ? 'Online' : 'Offline (salvando local)'}</span><br>
+        <b>Fila pendente:</b> <span class="${fila.length > 0 ? 'aviso' : 'ok'}">${fila.length}</span><br>
+        <b>Precisão GPS:</b> ${precisaoTxt}<br>
+        <b>Tela Acesa:</b> ${wakeAtivo ? 'Ativo' : 'Inativo'}
+      `;
+    }
+
+    inicializar();
+  </script>
+</body>
+</html>
