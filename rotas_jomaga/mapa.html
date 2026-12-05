@@ -200,8 +200,8 @@
       <div class="filtro-grupo">
         <label for="filtroOperacao">Operação</label>
         <select id="filtroOperacao" onchange="carregarDadosBanco()">
-          <option value="subida">Subida (Manhã)</option>
-          <option value="descida">Descida (Tarde/Noite)</option>
+          <option value="embarques">Embarques (Manhã)</option>
+          <option value="desembarques">Desembarques (Tarde/Noite)</option>
           <option value="todas">Todas</option>
         </select>
       </div>
@@ -411,6 +411,12 @@
       }).format(dataObj);
     }
 
+    function rotuloOperacao(operacao) {
+      if (operacao === 'embarques') return 'Embarques';
+      if (operacao === 'desembarques') return 'Desembarques';
+      return String(operacao || '');
+    }
+
     function obterIntervaloDataISO() {
       const dataSel = document.getElementById('filtroData').value;
       if (!dataSel || !/^\d{4}-\d{2}-\d{2}$/.test(dataSel)) return null;
@@ -563,7 +569,7 @@
       const limites = [];
 
       pontosFiltrados.forEach(p => {
-        const cor = p.tipo_operacao === 'subida' ? '#1976d2' : '#e65100';
+        const cor = p.tipo_operacao === 'embarques' ? '#1976d2' : '#e65100';
         const marcador = L.circleMarker([p.lat, p.lon], {
           radius: 8,
           fillColor: cor,
@@ -586,7 +592,7 @@
         marcador.bindPopup(`
           <div class="popup-conteudo">
             <b>${p.sequencia}° Ponto — ${escaparHTML(p.rota)}</b><br>
-            <b>Operação:</b> ${escaparHTML(p.tipo_operacao)}<br>
+            <b>Operação:</b> ${escaparHTML(rotuloOperacao(p.tipo_operacao))}<br>
             <b>Data:</b> ${escaparHTML(p.dataBR)}<br>
             <b>Horário local:</b> ${escaparHTML(p.horaLocal)}<br>
             <b>Precisão GPS:</b> ±${Math.round(p.precisao)} m<br>
@@ -676,7 +682,7 @@
       <description><![CDATA[
         <b>Rota:</b> ${escaparXML(p.rota)}<br/>
         <b>Sequência:</b> ${p.sequencia}° Ponto<br/>
-        <b>Operação:</b> ${escaparXML(p.tipo_operacao)}<br/>
+        <b>Operação:</b> ${escaparXML(rotuloOperacao(p.tipo_operacao))}<br/>
         <b>Data:</b> ${p.dataBR}<br/>
         <b>Horário Local:</b> ${p.horaLocal}<br/>
         <b>Precisão GPS:</b> ±${Math.round(p.precisao || 0)} m<br/>
@@ -709,7 +715,7 @@
             sequencia: `${p.sequencia}° Ponto`,
             ordem: p.sequencia,
             rota: p.rota,
-            operacao: p.tipo_operacao,
+            operacao: rotuloOperacao(p.tipo_operacao),
             data: p.dataBR,
             horario: p.horaLocal,
             precisao_m: Math.round(p.precisao || 0),
@@ -815,7 +821,7 @@
           String(p.sequencia),
           `${p.sequencia}o Ponto`,
           p.rota,
-          p.tipo_operacao,
+          rotuloOperacao(p.tipo_operacao),
           p.dataBR,
           p.horaLocal,
           String(Math.round(p.precisao || 0))
