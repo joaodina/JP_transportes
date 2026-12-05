@@ -125,7 +125,7 @@
       border-radius: 8px;
       background: #2c2c2c;
       color: #fff;
-      font-size: 24px;
+      font-size: 48px;
       text-align: center;
     }
     #quantidadeEmbarcada[aria-invalid="true"] {
@@ -148,7 +148,7 @@
       border-radius: 8px;
       background: #2c2c2c;
       color: #fff;
-      font-size: 24px;
+      font-size: 48px;
       font-weight: 600;
       cursor: pointer;
       touch-action: manipulation;
@@ -197,12 +197,6 @@
 
     <div class="rota-atual">Coletando pontos para esta rota</div>
 
-    <div class="area-central">
-      <button id="btnGravarPonto" onclick="gravarPonto()" disabled>
-        Marca Parada
-      </button>
-    </div>
-
     <div class="controle-embarques">
       <label for="quantidadeEmbarcada">Pessoas que embarcaram nesta parada</label>
       <input id="quantidadeEmbarcada" type="text" inputmode="none" readonly
@@ -222,6 +216,12 @@
         <button class="tecla-numero" type="button" onclick="adicionarDigito('0')">0</button>
         <button class="tecla-numero tecla-acao" type="button" onclick="apagarDigito()" aria-label="Apagar último número">⌫</button>
       </div>
+    </div>
+
+    <div class="area-central">
+      <button id="btnGravarPonto" onclick="gravarPonto()" disabled>
+        Marca Parada
+      </button>
     </div>
 
     <div class="painel" id="painelStatus">
