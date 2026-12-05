@@ -531,9 +531,14 @@
 
       preencherSelectRotas([...new Set([...rotasConfiguradas, ...rotasHistoricas])]);
       aplicarFiltros();
-      status.textContent = erroRotas
-        ? `Pontos carregados, mas houve erro ao listar rotas: ${erroRotas.message}`
-        : `Atualizado às ${obterHoraLocal(new Date())}`;
+      if (erroRotas) {
+        status.textContent = `Pontos carregados, mas houve erro ao listar rotas: ${erroRotas.message}`;
+      } else if (rotasConfiguradas.length !== 25) {
+        status.textContent =
+          `Foram encontradas ${rotasConfiguradas.length} de 25 rotas configuradas. Confira as associações e a política RLS.`;
+      } else {
+        status.textContent = `Atualizado às ${obterHoraLocal(new Date())}`;
+      }
     }
 
     function preencherSelectRotas(rotas) {
