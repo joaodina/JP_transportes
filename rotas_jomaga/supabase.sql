@@ -6,6 +6,10 @@ alter table public.paradas_rotas
 alter table public.paradas_rotas
   add column if not exists id_local uuid;
 
+alter table public.paradas_rotas
+  add column if not exists quantidade_embarcada integer
+  check (quantidade_embarcada is null or quantidade_embarcada >= 0);
+
 create index if not exists paradas_rotas_horario_coleta_idx
   on public.paradas_rotas (horario_coleta);
 

@@ -242,6 +242,7 @@
         </div>
       </div>
 
+      <button class="btn btn-exportar" onclick="gerarRelatorioPDF()">Relatório PDF</button>
       <button class="btn btn-sair" onclick="fazerLogout()">Sair</button>
     </div>
 
@@ -466,7 +467,7 @@
       while (true) {
         let consulta = supabaseClient
           .from('paradas_rotas')
-          .select('id, horario_coleta, rota, tipo_operacao, lat, lon, precisao')
+          .select('id, horario_coleta, rota, tipo_operacao, lat, lon, precisao, quantidade_embarcada')
           .order('horario_coleta', { ascending: true })
           .range(pagina * tamanhoPagina, (pagina + 1) * tamanhoPagina - 1);
 
@@ -632,6 +633,7 @@
             <b>Operação:</b> ${escaparHTML(rotuloOperacao(p.tipo_operacao))}<br>
             <b>Data:</b> ${escaparHTML(p.dataBR)}<br>
             <b>Horário local:</b> ${escaparHTML(p.horaLocal)}<br>
+            <b>Pessoas que embarcaram:</b> ${p.quantidade_embarcada ?? 'Não informado'}<br>
             <b>Precisão GPS:</b> ±${Math.round(p.precisao)} m<br>
             <b>Coordenadas:</b> ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}<br>
             <a href="${escaparHTML(linkGMaps)}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a>
@@ -710,6 +712,82 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function gerarRelatorioPDF() {
+      if (pontosFiltrados.length === 0) {
+        alert('Não há pontos filtrados na tela para incluir no relatório.');
+        return;
+      }
+
+      const janela = window.open('', '_blank');
+      if (!janela) {
+        alert('O navegador bloqueou a janela do relatório. Permita pop-ups para gerar o PDF.');
+        return;
+      }
+
+      const dataFiltro = document.getElementById('filtroData').value || 'Todas';
+      const operacaoFiltro = document.getElementById('filtroOperacao');
+      const rotaFiltro = document.getElementById('filtroRota');
+      const linhas = pontosFiltrados.map(p => `
+        <tr>
+          <td>${p.sequencia}</td>
+          <td>${escaparHTML(p.rota)}</td>
+          <td>${escaparHTML(rotuloOperacao(p.tipo_operacao))}</td>
+          <td>${escaparHTML(p.dataBR)}</td>
+          <td>${escaparHTML(p.horaLocal)}</td>
+          <td>${p.quantidade_embarcada ?? 'Não informado'}</td>
+          <td>${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</td>
+          <td>±${Math.round(p.precisao)} m</td>
+        </tr>
+      `).join('');
+      const nomeRelatorio = gerarNomeArquivoBase();
+      const dataGeracao = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: FUSO_LOCAL,
+        dateStyle: 'short',
+        timeStyle: 'short'
+      }).format(new Date());
+
+      janela.document.write(`<!DOCTYPE html>
+        <html lang="pt-BR">
+        <head>
+          <meta charset="UTF-8">
+          <title>${escaparHTML(nomeRelatorio)}</title>
+          <style>
+            @page { size: A4 landscape; margin: 12mm; }
+            body { font-family: Arial, sans-serif; color: #222; font-size: 10px; }
+            h1 { margin: 0 0 8px; font-size: 18px; }
+            .filtros { margin-bottom: 12px; line-height: 1.6; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #777; padding: 5px; text-align: left; }
+            th { background: #e8e8e8; }
+            tr { page-break-inside: avoid; }
+            thead { display: table-header-group; }
+          </style>
+        </head>
+        <body>
+          <h1>Relatório de paradas</h1>
+          <div class="filtros">
+            <b>Data:</b> ${escaparHTML(dataFiltro)} |
+            <b>Operação:</b> ${escaparHTML(operacaoFiltro.options[operacaoFiltro.selectedIndex].textContent)} |
+            <b>Rota:</b> ${escaparHTML(rotaFiltro.options[rotaFiltro.selectedIndex].textContent)} |
+            <b>Total de paradas:</b> ${pontosFiltrados.length} |
+            <b>Gerado em:</b> ${escaparHTML(dataGeracao)}
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Nº</th><th>Rota</th><th>Operação</th><th>Data</th>
+                <th>Horário</th><th>Embarques</th><th>Coordenadas</th><th>Precisão GPS</th>
+              </tr>
+            </thead>
+            <tbody>${linhas}</tbody>
+          </table>
+        </body>
+        </html>`);
+      janela.document.close();
+      janela.focus();
+      setTimeout(() => janela.print(), 250);
     }
 
     function gerarConteudoKML(pontos) {

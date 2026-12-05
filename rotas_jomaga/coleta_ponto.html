@@ -79,17 +79,14 @@
       cursor: pointer;
     }
 
-    /* Botão Central Grande */
+    /* Área de registro */
     .area-central {
-      flex: 1;
       display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 10px 0 20px 0;
+      margin: 0 0 12px;
     }
     #btnGravarPonto {
       width: 100%;
-      height: 180px;
+      height: 130px;
       font-size: 28px;
       font-weight: bold;
       border: none;
@@ -110,6 +107,58 @@
       color: #777;
       box-shadow: none;
       cursor: not-allowed;
+    }
+    .controle-embarques {
+      margin-bottom: 12px;
+    }
+    .controle-embarques label {
+      display: block;
+      margin-bottom: 6px;
+      color: #ccc;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    #quantidadeEmbarcada {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #555;
+      border-radius: 8px;
+      background: #2c2c2c;
+      color: #fff;
+      font-size: 24px;
+      text-align: center;
+    }
+    #quantidadeEmbarcada[aria-invalid="true"] {
+      border-color: #ef5350;
+    }
+    #erroQuantidade {
+      margin: 6px 0 0;
+      color: #ef5350;
+      font-size: 14px;
+    }
+    .teclado-numerico {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .tecla-numero {
+      min-height: 58px;
+      border: 1px solid #444;
+      border-radius: 8px;
+      background: #2c2c2c;
+      color: #fff;
+      font-size: 24px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .tecla-numero:active {
+      background: #444;
+    }
+    .tecla-acao {
+      font-size: 16px;
+      background: #383838;
     }
 
     /* Painel de Status */
@@ -152,6 +201,27 @@
       <button id="btnGravarPonto" onclick="gravarPonto()" disabled>
         Marca Parada
       </button>
+    </div>
+
+    <div class="controle-embarques">
+      <label for="quantidadeEmbarcada">Pessoas que embarcaram nesta parada</label>
+      <input id="quantidadeEmbarcada" type="text" inputmode="none" readonly
+        aria-describedby="erroQuantidade" aria-invalid="false" placeholder="Toque nos números">
+      <p id="erroQuantidade" role="alert" hidden></p>
+      <div class="teclado-numerico" aria-label="Teclado numérico">
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('1')">1</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('2')">2</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('3')">3</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('4')">4</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('5')">5</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('6')">6</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('7')">7</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('8')">8</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('9')">9</button>
+        <button class="tecla-numero tecla-acao" type="button" onclick="limparQuantidade()">Limpar</button>
+        <button class="tecla-numero" type="button" onclick="adicionarDigito('0')">0</button>
+        <button class="tecla-numero tecla-acao" type="button" onclick="apagarDigito()" aria-label="Apagar último número">⌫</button>
+      </div>
     </div>
 
     <div class="painel" id="painelStatus">
@@ -346,8 +416,47 @@
     // ==========================================
     // 6. GRAVAR PONTO (ENVIO ÚNICO + FILA OFFLINE)
     // ==========================================
+    function mostrarErroQuantidade(mensagem) {
+      const campo = document.getElementById('quantidadeEmbarcada');
+      const erro = document.getElementById('erroQuantidade');
+      erro.textContent = mensagem;
+      erro.hidden = !mensagem;
+      campo.setAttribute('aria-invalid', mensagem ? 'true' : 'false');
+    }
+
+    function adicionarDigito(digito) {
+      const campo = document.getElementById('quantidadeEmbarcada');
+      campo.value = campo.value === '0' && digito !== '0'
+        ? digito
+        : campo.value + digito;
+      mostrarErroQuantidade('');
+    }
+
+    function apagarDigito() {
+      const campo = document.getElementById('quantidadeEmbarcada');
+      campo.value = campo.value.slice(0, -1);
+      mostrarErroQuantidade('');
+    }
+
+    function limparQuantidade() {
+      document.getElementById('quantidadeEmbarcada').value = '';
+      mostrarErroQuantidade('');
+    }
+
     async function gravarPonto() {
       if (gravandoPonto) return;
+      const campoQuantidade = document.getElementById('quantidadeEmbarcada');
+      const textoQuantidade = campoQuantidade.value.trim();
+      const quantidadeEmbarcada = Number(textoQuantidade);
+      if (!/^\d+$/.test(textoQuantidade) ||
+          !Number.isSafeInteger(quantidadeEmbarcada) ||
+          quantidadeEmbarcada > 2147483647) {
+        mostrarErroQuantidade('Informe a quantidade de pessoas que embarcaram nesta parada.');
+        campoQuantidade.focus();
+        return;
+      }
+
+      mostrarErroQuantidade('');
       gravandoPonto = true;
       document.getElementById('btnGravarPonto').disabled = true;
 
@@ -401,6 +510,7 @@
         lat: lat,
         lon: lon,
         precisao: Math.round(precisao),
+        quantidade_embarcada: quantidadeEmbarcada,
         conta_id: usuarioAtivoId
       };
 
@@ -411,6 +521,7 @@
       const fila = obterFila();
       fila.push(registro);
       salvarFila(fila);
+      limparQuantidade();
 
       ultimoFeedback = `Ponto capturado (${agora.toLocaleTimeString()} - ${rotuloOperacao}).`;
       atualizarPainel();
