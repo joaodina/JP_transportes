@@ -204,7 +204,7 @@
     <div class="rota-atual">Coletando pontos para esta rota</div>
 
     <div class="controle-embarques">
-      <label for="quantidadeEmbarcada">Pessoas que embarcaram nesta parada</label>
+      <label for="quantidadeEmbarcada">QT_Colab</label>
       <input id="quantidadeEmbarcada" type="text" inputmode="none" readonly
         aria-describedby="erroQuantidade" aria-invalid="false" placeholder="Toque nos números">
       <p id="erroQuantidade" role="alert" hidden></p>
@@ -457,7 +457,7 @@
       if (!/^\d+$/.test(textoQuantidade) ||
           !Number.isSafeInteger(quantidadeEmbarcada) ||
           quantidadeEmbarcada > 2147483647) {
-        mostrarErroQuantidade('Informe a quantidade de pessoas que embarcaram nesta parada.');
+        mostrarErroQuantidade('Informe um valor para QT_Colab nesta parada.');
         campoQuantidade.focus();
         return;
       }

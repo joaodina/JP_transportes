@@ -633,7 +633,7 @@
             <b>Operação:</b> ${escaparHTML(rotuloOperacao(p.tipo_operacao))}<br>
             <b>Data:</b> ${escaparHTML(p.dataBR)}<br>
             <b>Horário local:</b> ${escaparHTML(p.horaLocal)}<br>
-            <b>Pessoas que embarcaram:</b> ${p.quantidade_embarcada ?? 'Não informado'}<br>
+            <b>QT_Colab:</b> ${p.quantidade_embarcada ?? 'Não informado'}<br>
             <b>Precisão GPS:</b> ±${Math.round(p.precisao)} m<br>
             <b>Coordenadas:</b> ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}<br>
             <a href="${escaparHTML(linkGMaps)}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a>
@@ -775,7 +775,7 @@
             <thead>
               <tr>
                 <th>Rota</th><th>Operação</th><th>Data</th>
-                <th>Horário</th><th>Embarques</th>
+                <th>Horário</th><th>QT_Colab</th>
               </tr>
             </thead>
             <tbody>${linhas}</tbody>
