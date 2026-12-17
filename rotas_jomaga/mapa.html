@@ -99,6 +99,9 @@
       flex-direction: column;
       gap: 4px;
     }
+    .filtro-rotas {
+      position: relative;
+    }
     .filtro-grupo label {
       font-size: 11px;
       text-transform: uppercase;
@@ -115,6 +118,45 @@
       color: #fff;
       font-size: 14px;
       min-width: 145px;
+    }
+    .btn-filtro-rotas {
+      min-width: 145px;
+      text-align: left;
+      background: #2c2c2c;
+      border: 1px solid #444;
+    }
+    .lista-rotas {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      z-index: 1100;
+      min-width: 220px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 6px;
+      background: #1e1e1e;
+      border: 1px solid #444;
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .opcao-rota {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 6px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: normal;
+      text-transform: none;
+      cursor: pointer;
+    }
+    .opcao-rota input {
+      margin: 0;
+    }
+    .opcao-rota-todas {
+      border-bottom: 1px solid #444;
+      margin-bottom: 4px;
     }
     .btn {
       padding: 9px 14px;
@@ -208,23 +250,26 @@
     <div class="topbar">
       <div class="filtro-grupo">
         <label for="filtroData">Data</label>
-        <input type="date" id="filtroData" onchange="carregarDadosBanco()">
+        <input type="date" id="filtroData">
       </div>
 
       <div class="filtro-grupo">
         <label for="filtroOperacao">Operação</label>
-        <select id="filtroOperacao" onchange="carregarDadosBanco()">
+        <select id="filtroOperacao">
           <option value="todas">Todas</option>
           <option value="embarques">Embarques (Manhã)</option>
           <option value="desembarques">Desembarques (Tarde/Noite)</option>
         </select>
       </div>
 
-      <div class="filtro-grupo">
-        <label for="filtroRota">Rota</label>
-        <select id="filtroRota" onchange="aplicarFiltros()">
-          <option value="__TODAS__">Todas as Rotas</option>
-        </select>
+      <div class="filtro-grupo filtro-rotas">
+        <label id="rotasLabel">Rotas</label>
+        <button id="btnFiltroRotas" class="btn btn-filtro-rotas" type="button"
+          aria-expanded="false" aria-controls="listaRotas" aria-labelledby="rotasLabel"
+          onclick="alternarListaRotas()">
+          Todas as Rotas
+        </button>
+        <div id="listaRotas" class="lista-rotas" hidden></div>
       </div>
 
       <button class="btn btn-primario" onclick="carregarDadosBanco()">Atualizar</button>
@@ -248,8 +293,8 @@
 
     <div class="resumo-bar">
       <div class="resumo-item">Total de paradas: <b id="resTotal">0</b></div>
-      <div class="resumo-item">1ª parada: <b id="resPrimeira">--:--:--</b></div>
-      <div class="resumo-item">Última parada: <b id="resUltima">--:--:--</b></div>
+      <div class="resumo-item">1ª parada: <b id="resPrimeira">--:--</b></div>
+      <div class="resumo-item">Última parada: <b id="resUltima">--:--</b></div>
       <div class="resumo-item">Duração: <b id="resDuracao">--</b></div>
       <div class="resumo-status" id="resStatus">Pronto</div>
     </div>
@@ -274,7 +319,8 @@
     let pontosFiltrados = [];
     let authSubscription = null;
     let requisicaoDados = 0;
-    let atualizacaoAutomatica = null;
+    let rotasDisponiveis = [];
+    let rotasSelecionadas = null;
 
     // ==========================================
     // 2. AUTENTICAÇÃO EXCLUSIVA DE GESTOR
@@ -354,10 +400,11 @@
       document.getElementById('telaLogin').style.display = 'none';
       document.getElementById('telaMapa').style.display = 'flex';
 
-      // Define a data de hoje no fuso de Recife
-      document.getElementById('filtroData').value = obterDataLocalISO(new Date());
-
+      const mapaCriado = !map;
       if (!map) {
+        // Define a data de hoje no fuso de Recife
+        document.getElementById('filtroData').value = obterDataLocalISO(new Date());
+
         const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap',
           maxZoom: 19
@@ -383,17 +430,7 @@
       }
 
       map.invalidateSize();
-      carregarDadosBanco();
-      if (!atualizacaoAutomatica) {
-        atualizacaoAutomatica = setInterval(() => {
-          if (
-            document.visibilityState === 'visible' &&
-            document.getElementById('telaMapa').style.display === 'flex'
-          ) {
-            carregarDadosBanco();
-          }
-        }, 60000);
-      }
+      if (mapaCriado) carregarDadosBanco();
     }
 
     // ==========================================
@@ -417,7 +454,6 @@
         timeZone: FUSO_LOCAL,
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
         hour12: false
       }).format(dataObj);
     }
@@ -545,7 +581,7 @@
         .map(registro => typeof registro.rota === 'string' ? registro.rota.trim() : '')
         .filter(Boolean);
 
-      preencherSelectRotas([...new Set([...rotasConfiguradas, ...rotasHistoricas])]);
+      preencherListaRotas([...new Set([...rotasConfiguradas, ...rotasHistoricas])]);
       aplicarFiltros();
       if (erroRotas) {
         status.textContent = `Pontos carregados, mas houve erro ao listar rotas: ${erroRotas.message}`;
@@ -557,47 +593,89 @@
       }
     }
 
-    function preencherSelectRotas(rotas) {
-      const select = document.getElementById('filtroRota');
-      const valorAtual = select.value;
-      const rotasUnicas = [...new Set(rotas)]
+    function preencherListaRotas(rotas) {
+      const lista = document.getElementById('listaRotas');
+      const selecaoAnterior = rotasSelecionadas;
+      const todasSelecionadasAntes = selecaoAnterior !== null &&
+        selecaoAnterior.size === rotasDisponiveis.length;
+      rotasDisponiveis = [...new Set(rotas)]
         .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
-      select.innerHTML = '';
-      if (rotasUnicas.length === 0) {
-        select.innerHTML = '<option value="">Nenhuma rota</option>';
-        return;
-      }
+      rotasSelecionadas = selecaoAnterior === null || todasSelecionadasAntes
+        ? new Set(rotasDisponiveis)
+        : new Set(rotasDisponiveis.filter(rota => selecaoAnterior.has(rota)));
 
-      const optTodas = document.createElement('option');
-      optTodas.value = '__TODAS__';
-      optTodas.textContent = 'Todas as Rotas';
-      select.appendChild(optTodas);
-
-      rotasUnicas.forEach(rota => {
-        const opt = document.createElement('option');
-        opt.value = rota;
-        opt.textContent = rota;
-        select.appendChild(opt);
+      lista.replaceChildren();
+      lista.appendChild(criarOpcaoRota('Todas as Rotas', rotasSelecionadas.size === rotasDisponiveis.length,
+        alternarTodasRotas, 'opcao-rota-todas'));
+      lista.firstElementChild.querySelector('input').indeterminate =
+        rotasSelecionadas.size > 0 && rotasSelecionadas.size < rotasDisponiveis.length;
+      rotasDisponiveis.forEach(rota => {
+        lista.appendChild(criarOpcaoRota(
+          nomeExibicaoRota(rota),
+          rotasSelecionadas.has(rota),
+          (marcada) => alternarRota(rota, marcada)
+        ));
       });
+      atualizarRotuloRotas();
+    }
 
-      if (valorAtual && (valorAtual === '__TODAS__' || rotasUnicas.includes(valorAtual))) {
-        select.value = valorAtual;
-      } else {
-        select.value = '__TODAS__';
-      }
+    function criarOpcaoRota(texto, marcada, aoAlterar, classeExtra = '') {
+      const label = document.createElement('label');
+      label.className = `opcao-rota ${classeExtra}`.trim();
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = marcada;
+      checkbox.addEventListener('change', () => aoAlterar(checkbox.checked));
+      const nome = document.createElement('span');
+      nome.textContent = texto;
+      label.append(checkbox, nome);
+      return label;
+    }
+
+    function alternarListaRotas() {
+      const lista = document.getElementById('listaRotas');
+      const abrir = lista.hidden;
+      lista.hidden = !abrir;
+      document.getElementById('btnFiltroRotas').setAttribute('aria-expanded', String(abrir));
+    }
+
+    function alternarTodasRotas(marcada) {
+      rotasSelecionadas = marcada ? new Set(rotasDisponiveis) : new Set();
+      preencherListaRotas(rotasDisponiveis);
+      aplicarFiltros();
+    }
+
+    function alternarRota(rota, marcada) {
+      if (marcada) rotasSelecionadas.add(rota);
+      else rotasSelecionadas.delete(rota);
+      preencherListaRotas(rotasDisponiveis);
+      aplicarFiltros();
+    }
+
+    function atualizarRotuloRotas() {
+      const total = rotasDisponiveis.length;
+      const selecionadas = rotasSelecionadas ? rotasSelecionadas.size : 0;
+      const botao = document.getElementById('btnFiltroRotas');
+      if (selecionadas === total) botao.textContent = 'Todas as Rotas';
+      else if (selecionadas === 0) botao.textContent = 'Nenhuma rota';
+      else botao.textContent = `${selecionadas} rota${selecionadas === 1 ? '' : 's'} selecionada${selecionadas === 1 ? '' : 's'}`;
+    }
+
+    function nomeExibicaoRota(rota) {
+      const resultado = /^rota\s*0*(\d+)$/i.exec(String(rota).trim());
+      return resultado ? `Rota ${String(Number(resultado[1])).padStart(2, '0')}` : String(rota);
     }
 
     function aplicarFiltros() {
       const dataSel = document.getElementById('filtroData').value;
       const opSel = document.getElementById('filtroOperacao').value;
-      const rotaSel = document.getElementById('filtroRota').value;
 
       pontosFiltrados = todosRegistros
         .filter(r => {
           if (dataSel && r.dataISO !== dataSel) return false;
           if (opSel !== 'todas' && r.tipo_operacao !== opSel) return false;
-          if (rotaSel && rotaSel !== '__TODAS__' && r.rota !== rotaSel) return false;
+          if (rotasSelecionadas && !rotasSelecionadas.has(r.rota)) return false;
           return true;
         })
         .sort((a, b) => a.dataObj - b.dataObj)
@@ -646,8 +724,8 @@
           fillOpacity: 0.95
         });
 
-        // Etiqueta fixa em cima do ponto: "1° Ponto | hh:mm:ss"
-        marcador.bindTooltip(`${p.sequencia}° Ponto | ${p.horaLocal}`, {
+        // Etiqueta fixa em cima do ponto com rota, ordem e horário.
+        marcador.bindTooltip(`${escaparHTML(nomeExibicaoRota(p.rota))}<br>${p.sequencia}° Ponto | ${p.horaLocal}`, {
           permanent: true,
           direction: 'top',
           offset: [0, -8],
@@ -658,7 +736,7 @@
         const linkGMaps = `https://www.google.com/maps?q=${p.lat},${p.lon}`;
         marcador.bindPopup(`
           <div class="popup-conteudo">
-            <b>${p.sequencia}° Ponto — ${escaparHTML(p.rota)}</b><br>
+            <b>${p.sequencia}° Ponto — ${escaparHTML(nomeExibicaoRota(p.rota))}</b><br>
             <b>Operação:</b> ${escaparHTML(rotuloOperacao(p.tipo_operacao))}<br>
             <b>Data:</b> ${escaparHTML(p.dataBR)}<br>
             <b>Horário local:</b> ${escaparHTML(p.horaLocal)}<br>
@@ -685,8 +763,8 @@
       document.getElementById('resTotal').textContent = total;
 
       if (total === 0) {
-        document.getElementById('resPrimeira').textContent = '--:--:--';
-        document.getElementById('resUltima').textContent = '--:--:--';
+        document.getElementById('resPrimeira').textContent = '--:--';
+        document.getElementById('resUltima').textContent = '--:--';
         document.getElementById('resDuracao').textContent = '--';
         return;
       }
@@ -700,9 +778,8 @@
       const totalMin = Math.floor(diffMs / 60000);
       const horas = Math.floor(totalMin / 60);
       const mins = totalMin % 60;
-      const segs = Math.floor((diffMs % 60000) / 1000);
       document.getElementById('resDuracao').textContent =
-        horas > 0 ? `${horas}h ${String(mins).padStart(2, '0')}m` : `${mins}m ${String(segs).padStart(2, '0')}s`;
+        horas > 0 ? `${horas}h ${String(mins).padStart(2, '0')}m` : `${mins}m`;
     }
 
     // ==========================================
@@ -727,9 +804,16 @@
     function gerarNomeArquivoBase() {
       const dataSel = document.getElementById('filtroData').value || 'sem_data';
       const opSel = document.getElementById('filtroOperacao').value;
-      const rotaSel = (document.getElementById('filtroRota').value || 'rotas')
+      const rotaSel = rotuloFiltroRotas()
         .replace(/[^a-zA-Z0-9_-]/g, '_');
       return `paradas_${rotaSel}_${opSel}_${dataSel}`;
+    }
+
+    function rotuloFiltroRotas() {
+      if (!rotasSelecionadas) return 'Todas as Rotas';
+      if (rotasSelecionadas.size === rotasDisponiveis.length) return 'Todas as Rotas';
+      if (rotasSelecionadas.size === 0) return 'Nenhuma rota';
+      return [...rotasSelecionadas].map(nomeExibicaoRota).join(', ');
     }
 
     function baixarBlob(blob, nomeArquivo) {
@@ -757,7 +841,7 @@
 
       const dataFiltro = document.getElementById('filtroData').value || 'Todas';
       const operacaoFiltro = document.getElementById('filtroOperacao');
-      const rotaFiltro = document.getElementById('filtroRota');
+      const rotaFiltro = rotuloFiltroRotas();
       const linhas = pontosFiltrados.map(p => `
         <tr>
           <td>${escaparHTML(p.rota)}</td>
@@ -796,7 +880,7 @@
           <div class="filtros">
             <b>Data:</b> ${escaparHTML(dataFiltro)} |
             <b>Operação:</b> ${escaparHTML(operacaoFiltro.options[operacaoFiltro.selectedIndex].textContent)} |
-            <b>Rota:</b> ${escaparHTML(rotaFiltro.options[rotaFiltro.selectedIndex].textContent)} |
+            <b>Rota:</b> ${escaparHTML(rotaFiltro)} |
             <b>Total de paradas:</b> ${pontosFiltrados.length} |
             <b>Gerado em:</b> ${escaparHTML(dataGeracao)}
           </div>
