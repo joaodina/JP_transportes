@@ -272,7 +272,7 @@
         <div id="listaRotas" class="lista-rotas" hidden></div>
       </div>
 
-      <button class="btn btn-primario" onclick="carregarDadosBanco()">Atualizar</button>
+      <button class="btn btn-primario" onclick="atualizarMapa()">Atualizar</button>
 
       <div class="filtro-grupo">
         <label for="formatoExport">Exportar Pontos</label>
@@ -429,13 +429,18 @@
         camadaPontos = L.layerGroup().addTo(map);
       }
 
-      map.invalidateSize();
-      if (mapaCriado) carregarDadosBanco();
+      if (mapaCriado) atualizarMapa();
+      else map.invalidateSize();
     }
 
     // ==========================================
     // 4. CARREGAMENTO E FILTRAGEM DOS DADOS
     // ==========================================
+    function atualizarMapa() {
+      map.invalidateSize();
+      return carregarDadosBanco();
+    }
+
     function obterDataLocalISO(dataObj) {
       const partes = new Intl.DateTimeFormat('en-CA', {
         timeZone: FUSO_LOCAL,
