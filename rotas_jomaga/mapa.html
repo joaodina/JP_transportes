@@ -119,11 +119,24 @@
       font-size: 14px;
       min-width: 145px;
     }
-    .btn-filtro-rotas {
+    .btn.btn-filtro-rotas {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
       min-width: 145px;
       text-align: left;
       background: #2c2c2c;
       border: 1px solid #444;
+    }
+    .btn-filtro-rotas::after {
+      content: "";
+      width: 0;
+      height: 0;
+      flex-shrink: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid currentColor;
     }
     .lista-rotas {
       position: absolute;
@@ -653,6 +666,15 @@
       lista.hidden = !abrir;
       document.getElementById('btnFiltroRotas').setAttribute('aria-expanded', String(abrir));
     }
+
+    document.addEventListener('pointerdown', (event) => {
+      const filtroRotas = document.querySelector('.filtro-rotas');
+      if (!filtroRotas.contains(event.target)) {
+        const lista = document.getElementById('listaRotas');
+        lista.hidden = true;
+        document.getElementById('btnFiltroRotas').setAttribute('aria-expanded', 'false');
+      }
+    });
 
     function alternarTodasRotas(marcada) {
       rotasSelecionadas = marcada ? new Set(rotasDisponiveis) : new Set();
