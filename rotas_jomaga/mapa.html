@@ -703,9 +703,20 @@
       return resultado ? `Rota ${String(Number(resultado[1])).padStart(2, '0')}` : String(rota);
     }
 
+    function rotuloQuantidadePonto(ponto) {
+      const rotuloQuantidade = ponto.tipo_operacao === 'embarques'
+        ? 'Qt_Sub'
+        : ponto.tipo_operacao === 'desembarques'
+          ? 'Qt_Des'
+          : 'QT_Colab';
+      const quantidade = ponto.quantidade_embarcada ?? 'Não informado';
+      return `${nomeExibicaoRota(ponto.rota)} | ${rotuloQuantidade} ${quantidade}`;
+    }
+
     function aplicarFiltros() {
       const dataSel = document.getElementById('filtroData').value;
       const opSel = document.getElementById('filtroOperacao').value;
+      const sequenciasPorRota = new Map();
 
       pontosFiltrados = todosRegistros
         .filter(r => {
@@ -715,7 +726,11 @@
           return true;
         })
         .sort((a, b) => a.dataObj - b.dataObj)
-        .map((r, idx) => ({ ...r, sequencia: idx + 1 }));
+        .map((r, idx) => {
+          const sequenciaRota = (sequenciasPorRota.get(r.rota) || 0) + 1;
+          sequenciasPorRota.set(r.rota, sequenciaRota);
+          return { ...r, sequencia: idx + 1, sequenciaRota };
+        });
 
       desenharPontosNoMapa();
       atualizarResumo();
@@ -760,8 +775,8 @@
           fillOpacity: 0.95
         });
 
-        // Etiqueta fixa em cima do ponto com rota, ordem e horário.
-        marcador.bindTooltip(`${escaparHTML(nomeExibicaoRota(p.rota))}<br>${p.sequencia}° Ponto | ${p.horaLocal}`, {
+        // Etiqueta fixa em cima do ponto com rota, quantidade, ordem local e horário.
+        marcador.bindTooltip(`${escaparHTML(rotuloQuantidadePonto(p))}<br>${p.sequenciaRota}° Ponto | ${p.horaLocal}`, {
           permanent: true,
           direction: 'top',
           offset: [0, -8],
