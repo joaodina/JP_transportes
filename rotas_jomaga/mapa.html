@@ -319,6 +319,7 @@
     let pontosFiltrados = [];
     let authSubscription = null;
     let requisicaoDados = 0;
+    let usuarioAutenticadoId = null;
     let rotasDisponiveis = [];
     let rotasSelecionadas = null;
 
@@ -339,9 +340,17 @@
     async function aplicarEstadoAutenticacao(session) {
       const email = session?.user?.email?.toLowerCase() || '';
       if (session && email.endsWith(DOMINIO_GESTOR)) {
-        requisicaoDados++;
+        if (usuarioAutenticadoId !== session.user.id) {
+          requisicaoDados++;
+          usuarioAutenticadoId = session.user.id;
+        }
         abrirMapa();
         return;
+      }
+
+      if (usuarioAutenticadoId !== null) {
+        requisicaoDados++;
+        usuarioAutenticadoId = null;
       }
 
       if (session) await supabaseClient.auth.signOut();
@@ -380,7 +389,7 @@
         return;
       }
 
-      abrirMapa();
+      await aplicarEstadoAutenticacao(data.session);
     }
 
     async function fazerLogout() {
